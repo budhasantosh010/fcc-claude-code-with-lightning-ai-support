@@ -1,3 +1,305 @@
+﻿<!--
+================================================================================
+BELOW IS THE DOCUMENTATION FOR THIS SPECIFIC FORK.
+This repository is a fork of the original Free Claude Code project, with
+LIGHTNING AI support added as a new provider. The original README is preserved
+below this section.
+================================================================================
+-->
+
+<!-- TABLE-OF-CONTENTS-BEGIN -->
+
+## Lightning AI Fork — Table of Contents
+
+1. [What's Different About This Fork?](#whats-different-about-this-fork)
+2. [Architecture: Global vs. Local FCC](#architecture-global-vs-local-fcc)
+3. [Quick Setup (Fresh Clone)](#quick-setup-fresh-clone)
+4. [Detailed Setup & Configuration](#detailed-setup--configuration)
+   - [Prerequisites](#prerequisites)
+   - [Step 1 — Clone This Repo](#step-1--clone-this-repo)
+   - [Step 2 — Install Dependencies](#step-2--install-dependencies)
+   - [Step 3 — Create Your .env File](#step-3--create-your-env-file)
+   - [Step 4 — Run The Server](#step-4--run-the-server)
+   - [Step 5 — Verify It's Working](#step-5--verify-its-working)
+5. [How To Configure VS Code](#how-to-configure-vs-code)
+6. [How To Change The API Key](#how-to-change-the-api-key)
+7. [How To Change The Model](#how-to-change-the-model)
+8. [How To Switch Back To Global FCC](#how-to-switch-back-to-global-fcc)
+9. [File Structure Changes From Original](#file-structure-changes-from-original)
+10. [Credits & License](#credits--license)
+
+<!-- TABLE-OF-CONTENTS-END -->
+
+---
+
+## What's Different About This Fork?
+
+The **original** Free Claude Code supports 17 providers (NVIDIA NIM, OpenRouter, etc.), but **NOT** Lightning AI. This fork adds:
+
+- ✅ **Lightning AI** as a supported provider (`provider_id="lightning"`)
+- ✅ Uses Lightning AI's **OpenAI-compatible** endpoint (`https://lightning.ai/api/v1/chat/completions`)
+- ✅ Maps to **Claude Opus 4.8** via Lightning credits
+- ✅ Full tool use and streaming support (inherits from `OpenAIChatTransport`)
+- ✅ Can run on a **custom port** (e.g., `5000`) to avoid conflict with the global FCC on port `8082`
+- ✅ Same FCC architecture at its core — all the advanced features FCC already had
+
+> This is the **opposite** of a separate proxy. Instead of writing a separate Flask proxy, we extend FCC's own provider system so Lightning AI gets **all of FCC's infrastructure**: streaming, tool calls, SSE conversion, rate limiting, the admin UI, etc.
+
+**Repo URL:** https://github.com/budhasantosh010/fcc-claude-code-with-lightning-ai-support
+
+---
+
+## Architecture: Global vs. Local FCC
+
+| | **Global FCC** | **This Project (Local FCC)** |
+|----|----------------|------------------------------|
+| **How installed** | `uv tool install free-claude-code` | Cloned from GitHub |
+| **Code location** | Hidden in `AppData/Roaming/uv/tools/...` | Any folder you choose |
+| **Where you run it from** | `fcc-server` (works anywhere on system) | Inside the cloned folder |
+| **Config file it reads** | `C:\Users\you\.fcc\.env` | `(repo-folder)\.env` |
+| **Port it uses** | **8082** (default) | **5000** (or whatever you set) |
+| **Providers it knows** | Original 17 | Original 17 + **Lightning AI** |
+| **Can both run at once?** | YES ✅ — they are separate programs |
+| **Are they the same code?** | **NO** — this one includes Lightning files |
+
+```text
+YOUR COMPUTER
+│
+├── 🌍 Global FCC .............. "The original restaurant"
+│   └── Run:         fcc-server
+│   └── Config:       C:\Users\you\.fcc\.env
+│   └── Providers:    17 (NVIDIA, Groq, ...)
+│   └── Port:         8082
+│   └── Knows lightning?      ❌ NO
+│
+└── ⚡ This Local Repo ........ "Your custom restaurant (a fork)"
+    └── Run:         cd fcc-source; uv run python server.py
+    └── Config:       fcc-source\.env
+    └── Providers:    17 + Lightning AI
+    └── Port:         5000
+    └── Knows lightning?      ✅ YES
+```
+
+**Key Rule:** Never put `lightning/` in the global FCC's config file. The global server doesn't know what Lightning is and will crash.
+
+---
+
+## Quick Setup (Fresh Clone)
+
+For any computer (including future-you or anyone else):
+
+```powershell
+# 1. Clone the repo
+git clone https://github.com/budhasantosh010/fcc-claude-code-with-lightning-ai-support.git
+cd fcc-claude-code-with-lightning-ai-support
+
+# 2. Install Python dependencies (creates a local .venv inside this folder)
+uv sync
+
+# 3. Create your private .env from the template
+Copy-Item .env.example .env
+notepad .env
+#    → Paste your Lightning API key inside the file, save and close.
+
+# 4. Run the server on port 5000
+$env:FCC_PORT = "5000"
+uv run python server.py
+```
+
+That's it. The server runs at `http://localhost:5000`.
+
+---
+
+## Detailed Setup & Configuration
+
+### Prerequisites
+
+- `git` installed
+- `uv` installed (Python package manager + runtime) — get it at https://docs.astral.sh/uv/
+- A Lightning AI account with API credits
+
+### Step 1 — Clone This Repo
+
+Choose any folder. This does not need to be inside another of your coding projects. It is a standalone utility you leave running in the background.
+
+```powershell
+# Example: put it next to your other projects
+cd C:\Users\$(whoami)\Projects
+git clone https://github.com/budhasantosh010/fcc-claude-code-with-lightning-ai-support.git
+cd fcc-claude-code-with-lightning-ai-support
+```
+
+### Step 2 — Install Dependencies
+
+```powershell
+uv sync
+```
+
+This creates a `\.venv\` folder **inside the repo**. It does not touch any other Python installation on your system. Completely isolated.
+
+### Step 3 — Create Your .env File
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+This file is **UNIQUE TO YOUR MACHINE**. You will create it on every computer you use. It is also **NOT** uploaded to GitHub (`.env` is in `.gitignore`).
+
+Inside `.env`, paste your real API key:
+
+```env
+LIGHTNING_API_KEY="paste-your-real-lightning-api-key-here"
+MODEL="lightning/anthropic/claude-opus-4-8"
+MODEL_OPUS="lightning/anthropic/claude-opus-4-8"
+MODEL_SONNET="lightning/anthropic/claude-opus-4-8"
+MODEL_HAIKU="lightning/anthropic/claude-opus-4-8"
+ANTHROPIC_AUTH_TOKEN="freecc"
+ENABLE_MODEL_THINKING=false
+ENABLE_OPUS_THINKING=false
+ENABLE_SONNET_THINKING=false
+ENABLE_HAIKU_THINKING=false
+```
+
+> **Model format explained:** Every model must be prefixed with `lightning/`. After the `/`, it is the actual model name that Lightning AI uses. Example: `lightning/anthropic/claude-opus-4-8`
+
+### Step 4 — Run The Server
+
+```powershell
+$env:FCC_PORT = "5000"
+uv run python server.py
+```
+
+Expected startup line:
+```text
+INFO:     Uvicorn running on http://0.0.0.0:5000 (Press CTRL+C to quit)
+```
+
+**Leave this terminal window open.** This is the server. Closing it = stopping the server.
+
+### Step 5 — Verify It's Working
+
+```powershell
+Invoke-RestMethod http://localhost:5000/health
+```
+
+Should output: `{"status":"healthy"}`
+
+---
+
+## How To Configure VS Code
+
+Open `settings.json` (Ctrl+Shift+P → `Preferences: Open User Settings (JSON)`):
+
+```json
+"claudeCode.environmentVariables": [
+    { "name": "ANTHROPIC_BASE_URL", "value": "http://localhost:5000" },
+    { "name": "ANTHROPIC_AUTH_TOKEN", "value": "freecc" },
+    { "name": "ANTHROPIC_MODEL", "value": "lightning/anthropic/claude-opus-4-8" },
+    { "name": "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY", "value": "1" }
+]
+```
+
+Then reload VS Code (`Developer: Reload Window`).
+
+Claude Code now talks to your **local FCC on port 5000** → which forwards to **Lightning AI** → which runs **Claude Opus 4.8**.
+
+---
+
+## How To Change The API Key
+
+Edit the `.env` file inside this repo's folder:
+
+```powershell
+cd "C:\Users\$(whoami)\Projects\fcc-claude-code-with-lightning-ai-support"
+notepad .env
+```
+
+Change the `LIGHTNING_API_KEY` line. Save.
+
+Restart the server: press `Ctrl+C` in the PowerShell window running the server to stop it, then run:
+
+```powershell
+$env:FCC_PORT = "5000"
+uv run python server.py
+```
+
+## How To Change The Model
+
+Open `.env` and change any line that says `lightning/...` to the Lightning AI model you want.
+
+Example:
+
+```env
+MODEL="lightning/anthropic/claude-opus-4-8"
+```
+
+Restart the server (`Ctrl+C`, then start again — see above).
+
+---
+
+## How To Switch Back To Global FCC
+
+1. Open **VS Code Settings (JSON)**
+2. Change this line from:
+   ```json
+   { "name": "ANTHROPIC_BASE_URL", "value": "http://localhost:5000" }
+   ```
+   to:
+   ```json
+   { "name": "ANTHROPIC_BASE_URL", "value": "http://localhost:8082" }
+   ```
+3. Remove this line if it exists in the global server block:
+   ```json
+   { "name": "ANTHROPIC_MODEL", "value": "lightning/anthropic/claude-opus-4-8" }
+   ```
+   (The global server on 8082 doesn't understand `lightning/` and would crash if it sees it.)
+
+4. Reload VS Code window (`Developer: Reload Window`).
+
+---
+
+## File Structure Changes From Original
+
+This fork added/modified exactly these files to support Lightning AI:
+
+| File | Change |
+|------|--------|
+| `providers/lightning/__init__.py` | ✅ NEW — Package init |
+| `providers/lightning/client.py` | ✅ NEW — Provider class |
+| `providers/lightning/request.py` | ✅ NEW — Request conversion |
+| `config/provider_catalog.py` | 📝 MODIFIED — Added `"lightning"` descriptor |
+| `config/settings.py` | 📝 MODIFIED — Added `lightning_api_key`, `lightning_base_url`, `lightning_proxy` |
+| `providers/defaults.py` | 📝 MODIFIED — Re-exported `LIGHTNING_DEFAULT_BASE` |
+| `providers/registry.py` | 📝 MODIFIED — Registered `_create_lightning` factory |
+| `.env.example` | 📝 MODIFIED — Added Lightning AI template config |
+| `server.py` | 📝 MODIFIED — Added `FCC_PORT` env var for custom port |
+
+Everything else is **unchanged** from the upstream project.
+
+---
+
+## Credits & License
+
+- **Upstream Project:** [Alishahryar1/free-claude-code](https://github.com/Alishahryar1/free-claude-code) (MIT License)
+- **This Fork:** Adds Lightning AI as an FCC provider. Licensed under the same MIT License.
+- **Lightning AI:** OpenAI-compatible API for Claude models via credits at https://lightning.ai
+
+
+
+
+---
+
+
+
+# 📜 ORIGINAL README (PRESERVED BELOW)
+
+
+
+---
+
+
+
 <div align="center">
 
 # 🤖 Free Claude Code
